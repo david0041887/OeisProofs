@@ -63,6 +63,59 @@ Let `s` be the smallest and `p` the largest prime factor of `n >= 2`.
    `6 (f(n) - g(n)) >= n - 2` (`even_bound`), and for odd composite `n`,
    `6 (f(n) - g(n)) >= n + 6 - 3 s` with `s * s <= n` (`odd_bound`).
 
+## A402341
+
+[OEIS A402341](https://oeis.org/A402341): `a(n)` is the central (largest) coefficient of
+`(1 + x + x^2 + ... + x^15)^n`.
+
+Conjecture in the entry (2026-11-17): for even `n`, the 2-adic valuation of `a(n)` equals
+`A000120(15 n / 2)`, the number of ones in the binary expansion of `15 n / 2`.
+
+### What is proved
+
+All in `OeisProofs/A402341/Basic.lean` (namespace `A402341`).
+
+| Statement | Lean theorem |
+|---|---|
+| the conjecture of the entry | `conjecture` (with Mathlib's `padicValNat`), `conjecture_dvd` (as `2^s ∣ a n` and `¬ 2^(s+1) ∣ a n`) |
+| generalization: for `q = 2^r`, `r >= 1`, and even `n`, the 2-adic valuation of the central coefficient of `(1 + x + ... + x^(q-1))^n` is the binary digit sum of `(q-1) n / 2` | `general`; also `multiplicity_centralCoeff`, `padicValNat_centralCoeff`, `dvd_centralCoeff` |
+
+For `q = 2` this is the classical fact that `binomial(2m, m)` has 2-adic valuation equal to
+the binary digit sum of `m`.
+
+### How the definitions are tied to the entry
+
+1. `centralCoeff q n` is the coefficient of `X^(floor((q-1) n / 2))` in
+   `(∑ i < q, X^i)^n`, a Mathlib polynomial; `a n = centralCoeff 16 n`. This is the
+   coefficient taken by the PARI program of the entry.
+2. `DataCheck.lean`: `aComp` is a computable version (coefficient lists), and `aComp_eq`
+   proves `aComp n = a n` for all `n`. Theorem `data_agree` (numbers computed by the
+   kernel) says that `a 0, ..., a 19` equal the 20 terms of the DATA field.
+3. `CheckBFile.lean` compares `aComp` with all 830 terms (`n = 0..829`) of the b-file and
+   checks that in each of these rows the central coefficient is the largest one
+   (a computation by the Lean interpreter, not a kernel proof).
+
+Not formalized: the fact that the central coefficient is the largest coefficient for
+every `n` (de Bruijn, van Ebbenhorst Tengbergen, Kruyswijk, 1951, cited in the entry).
+
+### Idea of the proof
+
+Let `q = 2^(r+1)`, `n = 2m`, `M = (q-1) m`, and let `s(M)` be the binary digit sum of `M`.
+
+1. `1 + x + ... + x^(q-1) = (1 + x)(1 + x^2)(1 + x^4)...` (`geom_prod`), and
+   `1 + x^(2k) = (1 + x^k)^2 - 2 x^k`. With `t = x / (1 + x)^2` (a power series) this gives
+   `1 + x + ... + x^(q-1) = S(t) (1 + x)^(q-1)` for an explicit integer polynomial `S`
+   (`zhat`, `zhat_spec`, `P_eq`).
+2. Hence `a = ∑ e_i binomial(2(M-i), M-i)`, where `e_i` are the coefficients of `S^(2m)`
+   and `e_0 = 1` (`coeff_extract`).
+3. The integer polynomials `∑ f_i T^i` with `2^i ∣ i! f_i` form a subring `D` containing
+   `2 T^(2^k)`; the polynomials `c + 2H` with `H ∈ D` form a subring `D'` containing the
+   square of every factor of `S`. Hence `2^(i+1) ∣ i! e_i` for `i >= 1`
+   (`D`, `D'`, `zhat_sq_mem_D'`, `dvd_of_mem_D'`).
+4. `J! binomial(2J, J) = 2^J · odd` (`factorial_mul_centralBinom`). Therefore
+   `M! a = 2^M · odd` (`key_arith`, `main_aux`), and Legendre's formula
+   `v_2(M!) = M - s(M)` gives `v_2(a) = s(M)`.
+
 ### Checking it yourself
 
 Requires [elan](https://github.com/leanprover/elan) and Git. Versions are pinned in
@@ -74,11 +127,12 @@ lake build
 ```
 
 `lake build` succeeds only if every proof is accepted by the kernel, the `#guard`
-comparisons hold, and `OeisProofs/A399155/Axioms.lean` finds no axiom other than
+comparisons hold, and the `Axioms.lean` files find no axiom other than
 `propext`, `Classical.choice`, `Quot.sound`.
 
-b-file comparison (download `b399155.txt` from the OEIS entry first):
+b-file comparisons (download the b-files from the OEIS entries first):
 
 ```
 lake env lean --run OeisProofs/A399155/CheckBFile.lean path/to/b399155.txt
+lake env lean --run OeisProofs/A402341/CheckBFile.lean path/to/b402341.txt
 ```
